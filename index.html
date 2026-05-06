@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>lazydev — approve claude from your couch</title>
+  <meta name="description" content="a tool for approving claude code tool calls from your phone. yes, while horizontal." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&family=Fragment+Mono:ital@0;1&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --orange: rgb(255, 114, 0);
+      --orange-soft: rgba(255, 114, 0, 0.1);
+      --orange-border: rgba(255, 114, 0, 0.2);
+      --black: #0a0a0a;
+      --mid: #555;
+      --light: #999;
+      --rule: #e8e8e8;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: #fff;
+      color: var(--black);
+      font-family: 'Inter', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* ── NAV ──────────────────────────────────────── */
+    nav {
+      position: sticky; top: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 48px; height: 58px;
+      background: rgba(255,255,255,0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--rule);
+    }
+    @media (max-width: 640px) { nav { padding: 0 20px; } }
+
+    .brand { font-family: 'Fragment Mono', monospace; font-size: 13px; color: var(--black); }
+    .brand em { font-style: normal; color: var(--orange); }
+
+    .nav-right { display: flex; align-items: center; gap: 10px; }
+    .nav-ghost { font-size: 13px; color: var(--light); text-decoration: none; padding: 7px 14px; border-radius: 50px; transition: color 0.15s, background 0.15s; }
+    .nav-ghost:hover { color: var(--black); background: #f2f2f2; }
+    .nav-pill { font-size: 13px; font-weight: 600; color: #fff; background: var(--black); text-decoration: none; padding: 8px 18px; border-radius: 50px; transition: opacity 0.15s, transform 0.15s; }
+    .nav-pill:hover { opacity: 0.8; transform: translateY(-1px); }
+
+    /* ── MARQUEE ──────────────────────────────────── */
+    .ticker {
+      overflow: hidden; padding: 11px 0; white-space: nowrap;
+      border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+    }
+    .ticker.orange-bg { background: var(--orange); border-color: var(--orange); }
+    .ticker.black-bg  { background: var(--black); border-color: var(--black); }
+    .ticker.gray-bg   { background: #f5f5f5; }
+
+    .ticker-track { display: inline-flex; animation: marquee 26s linear infinite; }
+    .ticker-track.rev { animation-direction: reverse; animation-duration: 22s; }
+    .ticker-track.fast { animation-duration: 14s; }
+
+    .ticker-track span {
+      font-family: 'Fragment Mono', monospace;
+      font-size: 11px; letter-spacing: 0.1em;
+      text-transform: uppercase; padding: 0 24px; color: #bbb;
+    }
+    .ticker-track span::after { content: "·"; margin-left: 24px; color: var(--orange); }
+    .ticker.orange-bg .ticker-track span { color: rgba(0,0,0,0.7); }
+    .ticker.orange-bg .ticker-track span::after { color: rgba(0,0,0,0.35); }
+    .ticker.black-bg .ticker-track span { color: rgba(255,255,255,0.5); }
+    .ticker.black-bg .ticker-track span::after { color: var(--orange); }
+    .ticker.gray-bg .ticker-track span { color: #aaa; }
+
+    @keyframes marquee {
+      from { transform: translateX(0); }
+      to   { transform: translateX(-50%); }
+    }
+
+    /* ── HERO ─────────────────────────────────────── */
+    .hero {
+      max-width: 900px; margin: 0 auto;
+      padding: 120px 48px 100px;
+    }
+    @media (max-width: 640px) { .hero { padding: 72px 20px 80px; } }
+
+    .hero-tag {
+      display: inline-flex; align-items: center; gap: 7px;
+      font-family: 'Fragment Mono', monospace; font-size: 11px;
+      color: var(--orange); background: var(--orange-soft);
+      border: 1px solid var(--orange-border);
+      padding: 5px 13px; border-radius: 50px;
+      letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 40px;
+    }
+
+    .hero h1 {
+      font-size: clamp(48px, 8vw, 96px); font-weight: 700;
+      letter-spacing: -0.05em; line-height: 1.0; margin-bottom: 32px;
+    }
+    .hero h1 .ghost { color: transparent; -webkit-text-stroke: 1.5px #ccc; }
+
+    .hero-lead {
+      font-size: clamp(16px, 2vw, 20px); color: var(--mid);
+      line-height: 1.75; letter-spacing: -0.02em;
+      max-width: 46ch; margin-bottom: 48px;
+    }
+    .hero-lead strong { color: var(--black); font-weight: 500; }
+    .hero-lead .mono {
+      display: inline-block; margin-top: 8px;
+      font-family: 'Fragment Mono', monospace; font-size: 12px;
+      color: var(--orange); letter-spacing: 0.04em;
+    }
+
+    .hero-btns { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 24px; }
+
+    .btn-fill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 13px 26px; background: var(--black); color: #fff;
+      font-size: 14px; font-weight: 600; letter-spacing: -0.02em;
+      text-decoration: none; border-radius: 50px;
+      transition: opacity 0.15s, transform 0.15s;
+    }
+    .btn-fill:hover { opacity: 0.8; transform: translateY(-1px); }
+
+    .btn-stroke {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 26px; background: transparent; color: var(--mid);
+      font-size: 14px; font-weight: 500; letter-spacing: -0.02em;
+      text-decoration: none; border-radius: 50px; border: 1px solid var(--rule);
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .btn-stroke:hover { border-color: #ccc; color: var(--black); }
+
+    .hero-note { font-family: 'Fragment Mono', monospace; font-size: 11px; color: var(--light); letter-spacing: 0.04em; }
+    .hero-note span { margin-right: 18px; }
+
+    /* ── PHONE STRIP ──────────────────────────────── */
+    .phone-strip {
+      border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+      padding: 80px 48px; display: flex; align-items: center;
+      justify-content: center; gap: 80px; background: #fafafa;
+    }
+    @media (max-width: 780px) { .phone-strip { flex-direction: column; gap: 48px; padding: 60px 20px; } }
+
+    .phone-copy { max-width: 380px; }
+    .phone-copy .label { font-family: 'Fragment Mono', monospace; font-size: 11px; color: var(--orange); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 16px; }
+    .phone-copy h2 { font-size: clamp(26px, 3vw, 38px); font-weight: 700; letter-spacing: -0.04em; line-height: 1.1; margin-bottom: 16px; }
+    .phone-copy p { font-size: 15px; color: var(--mid); line-height: 1.75; letter-spacing: -0.01em; }
+    .phone-copy p strong { color: var(--black); font-weight: 500; }
+
+    .phone {
+      width: 210px; height: 430px; background: #fff;
+      border: 1px solid #ddd; border-radius: 36px; position: relative;
+      overflow: hidden; flex-shrink: 0;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.04), 0 12px 40px rgba(0,0,0,0.1), 0 40px 80px rgba(0,0,0,0.06);
+    }
+    .phone::before {
+      content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+      width: 72px; height: 22px; background: #fff; border-radius: 0 0 14px 14px; z-index: 3;
+      border-bottom: 1px solid #eee; border-left: 1px solid #eee; border-right: 1px solid #eee;
+    }
+
+    .phone-screen {
+      position: absolute; inset: 0; background: #f0f0f0;
+      padding: 32px 14px 14px; display: flex; flex-direction: column;
+    }
+    .p-time { font-size: 34px; font-weight: 200; letter-spacing: -0.03em; text-align: center; margin-top: 6px; color: #111; }
+    .p-date { font-size: 11px; color: #999; text-align: center; margin-bottom: 20px; }
+
+    .notif {
+      background: rgba(255,255,255,0.85); backdrop-filter: blur(20px);
+      border-radius: 14px; padding: 12px;
+      box-shadow: 0 1px 12px rgba(0,0,0,0.08);
+      animation: notifDrop 0.5s cubic-bezier(0.34,1.56,0.64,1) 0.5s both;
+    }
+    @keyframes notifDrop {
+      from { transform: translateY(-12px) scale(0.96); opacity: 0; }
+      to   { transform: none; opacity: 1; }
+    }
+    .n-top { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; }
+    .n-icon { width: 17px; height: 17px; background: var(--orange); border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 9px; }
+    .n-app { font-size: 10px; font-weight: 600; color: #555; text-transform: uppercase; letter-spacing: 0.06em; flex: 1; }
+    .n-ts { font-size: 9px; color: #bbb; }
+    .n-title { font-size: 12px; font-weight: 600; color: #111; margin-bottom: 3px; }
+    .n-cmd { font-family: 'Fragment Mono', monospace; font-size: 9px; color: #777; background: #f5f5f5; padding: 4px 7px; border-radius: 5px; margin-bottom: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .n-btns { display: flex; gap: 5px; }
+    .nb { flex: 1; padding: 6px 0; border-radius: 7px; font-size: 10px; font-weight: 600; text-align: center; }
+    .nb.yes { background: var(--orange); color: #fff; }
+    .nb.yesall { background: #f0f0f0; color: #555; font-size: 9px; }
+    .nb.no { background: rgba(255,60,60,0.1); color: #e03; }
+
+    /* ── FLOW ─────────────────────────────────────── */
+    .flow { max-width: 900px; margin: 0 auto; padding: 0 48px; }
+    @media (max-width: 640px) { .flow { padding: 0 20px; } }
+
+    .statement { padding: 96px 0; border-bottom: 1px solid var(--rule); }
+    .statement-label { font-family: 'Fragment Mono', monospace; font-size: 11px; color: var(--orange); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 20px; opacity: 0.8; }
+    .statement h2 { font-size: clamp(32px, 5vw, 62px); font-weight: 700; letter-spacing: -0.04em; line-height: 1.05; margin-bottom: 24px; }
+    .statement h2 em { font-style: normal; color: var(--orange); }
+    .statement h2 .ghost { color: transparent; -webkit-text-stroke: 1px #ccc; }
+    .statement-body { font-size: clamp(15px, 1.8vw, 18px); color: var(--mid); line-height: 1.8; letter-spacing: -0.01em; max-width: 52ch; }
+    .statement-body strong { color: var(--black); font-weight: 500; }
+
+    /* ── STEPS ────────────────────────────────────── */
+    .steps-inline {
+      display: grid; grid-template-columns: repeat(3,1fr);
+      gap: 0; border: 1px solid var(--rule); border-radius: 16px;
+      overflow: hidden; margin-top: 56px;
+    }
+    @media (max-width: 680px) { .steps-inline { grid-template-columns: 1fr; } }
+
+    .step-inline { padding: 32px 28px; border-right: 1px solid var(--rule); background: #fafafa; transition: background 0.2s; }
+    .step-inline:hover { background: #f5f5f5; }
+    .step-inline:last-child { border-right: none; }
+    @media (max-width: 680px) { .step-inline { border-right: none; border-bottom: 1px solid var(--rule); } .step-inline:last-child { border-bottom: none; } }
+    .si-n { font-family: 'Fragment Mono', monospace; font-size: 10px; color: var(--orange); letter-spacing: 0.08em; margin-bottom: 14px; opacity: 0.7; }
+    .si-icon { font-size: 24px; margin-bottom: 12px; }
+    .step-inline h3 { font-size: 15px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 8px; }
+    .step-inline p { font-size: 13px; color: var(--mid); line-height: 1.65; letter-spacing: -0.01em; }
+    .step-inline p strong { color: var(--black); font-weight: 500; }
+
+    /* ── MEME GRID ────────────────────────────────── */
+    .meme-section {
+      padding: 80px 0;
+      border-bottom: 1px solid var(--rule);
+    }
+    .meme-label {
+      font-family: 'Fragment Mono', monospace; font-size: 11px;
+      color: var(--orange); text-transform: uppercase; letter-spacing: 0.1em;
+      margin-bottom: 32px; opacity: 0.8;
+    }
+    .meme-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+    @media (max-width: 580px) { .meme-grid { grid-template-columns: 1fr; } }
+
+    .meme-card {
+      border: 1px solid var(--rule); border-radius: 16px;
+      overflow: hidden; background: #fafafa;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .meme-card:hover { border-color: #ccc; transform: translateY(-2px); }
+
+    .meme-img-wrap { position: relative; width: 100%; }
+    .meme-img-wrap img { width: 100%; height: 220px; object-fit: cover; display: block; }
+
+    /* meme text overlay — classic white text + black stroke */
+    .meme-top, .meme-bot {
+      position: absolute; left: 0; right: 0;
+      text-align: center; padding: 8px 10px;
+      font-family: 'Inter', sans-serif;
+      font-size: clamp(12px, 2vw, 16px);
+      font-weight: 900;
+      text-transform: uppercase;
+      color: #fff;
+      text-shadow:
+        -2px -2px 0 #000, 2px -2px 0 #000,
+        -2px  2px 0 #000, 2px  2px 0 #000,
+        0 0 4px rgba(0,0,0,0.5);
+      letter-spacing: 0.02em;
+      line-height: 1.2;
+    }
+    .meme-top { top: 0; }
+    .meme-bot { bottom: 0; }
+
+    .meme-caption {
+      padding: 14px 18px;
+      font-family: 'Fragment Mono', monospace;
+      font-size: 11px; color: var(--light); letter-spacing: 0.04em;
+      border-top: 1px solid var(--rule);
+    }
+
+    /* wide meme — full width */
+    .meme-card.wide { grid-column: 1 / -1; }
+    .meme-card.wide .meme-img-wrap img { height: 280px; object-fit: cover; object-position: center top; }
+
+    /* ── STATS ────────────────────────────────────── */
+    .stats-inline {
+      display: grid; grid-template-columns: repeat(4,1fr);
+      gap: 0; border: 1px solid var(--rule); border-radius: 16px;
+      overflow: hidden; margin-top: 56px;
+    }
+    @media (max-width: 700px) { .stats-inline { grid-template-columns: repeat(2,1fr); } }
+
+    .si-stat { padding: 32px 24px; border-right: 1px solid var(--rule); background: #fafafa; }
+    .si-stat:last-child { border-right: none; }
+    @media (max-width: 700px) { .si-stat:nth-child(2n) { border-right: none; } .si-stat:nth-child(-n+2) { border-bottom: 1px solid var(--rule); } }
+    .si-stat .n { font-family: 'Fragment Mono', monospace; font-size: clamp(28px,4vw,40px); font-weight: 700; letter-spacing: -0.04em; margin-bottom: 8px; line-height: 1; }
+    .si-stat .l { font-size: 12px; color: var(--light); line-height: 1.5; letter-spacing: -0.01em; }
+    .or { color: var(--orange); } .rd { color: #e03; }
+
+    /* ── DOWNLOAD ─────────────────────────────────── */
+    .dl-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 56px; }
+    @media (max-width: 560px) { .dl-pair { grid-template-columns: 1fr; } }
+
+    .dl-box { padding: 32px 28px; border: 1px solid var(--rule); border-radius: 16px; background: #fafafa; transition: border-color 0.2s; }
+    .dl-box:hover { border-color: #ccc; }
+    .dl-box.hot { background: var(--orange-soft); border-color: var(--orange-border); }
+    .dl-box .icon { font-size: 24px; margin-bottom: 16px; }
+    .dl-box h3 { font-size: 16px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 8px; }
+    .dl-box p { font-size: 13px; color: var(--mid); line-height: 1.7; letter-spacing: -0.01em; margin-bottom: 22px; }
+    .dl-box code { font-family: 'Fragment Mono', monospace; font-size: 11px; background: rgba(255,114,0,0.12); color: var(--orange); padding: 1px 6px; border-radius: 4px; }
+
+    .btn-orange-fill { display: inline-flex; align-items: center; gap: 7px; padding: 11px 22px; background: var(--orange); color: #fff; font-size: 13px; font-weight: 600; letter-spacing: -0.01em; text-decoration: none; border-radius: 50px; transition: opacity 0.15s, transform 0.15s; }
+    .btn-orange-fill:hover { opacity: 0.85; transform: translateY(-1px); }
+    .btn-dark { display: inline-flex; align-items: center; gap: 7px; padding: 10px 22px; background: transparent; color: var(--mid); font-size: 13px; font-weight: 500; letter-spacing: -0.01em; text-decoration: none; border-radius: 50px; border: 1px solid var(--rule); transition: border-color 0.15s, color 0.15s; }
+    .btn-dark:hover { border-color: #aaa; color: var(--black); }
+
+    /* ── TERMINAL ─────────────────────────────────── */
+    .terminal { font-family: 'Fragment Mono', monospace; font-size: 13px; line-height: 2.1; background: #fafafa; border: 1px solid var(--rule); border-radius: 16px; padding: 24px 28px 28px; overflow-x: auto; margin-top: 48px; }
+    .t-dots { display: flex; gap: 6px; margin-bottom: 18px; }
+    .t-dots span { width: 10px; height: 10px; border-radius: 50%; }
+    .t-dots span:nth-child(1) { background: #ff5f57; }
+    .t-dots span:nth-child(2) { background: #febc2e; }
+    .t-dots span:nth-child(3) { background: #28c840; }
+    .t-p { color: var(--orange); user-select: none; }
+    .t-c { color: var(--black); }
+    .t-cm { color: #bbb; font-style: italic; }
+
+    /* ── QUOTE BLOCK ──────────────────────────────── */
+    .quote-block { padding: 100px 0; border-bottom: 1px solid var(--rule); }
+    .quote-block blockquote { font-size: clamp(26px,4vw,52px); font-weight: 700; letter-spacing: -0.04em; line-height: 1.1; }
+    .quote-block blockquote em { font-style: normal; color: var(--orange); }
+    .quote-block blockquote .ghost { color: transparent; -webkit-text-stroke: 1.5px #ccc; }
+
+    /* ── ROAST ────────────────────────────────────── */
+    .roast-items { max-width: 600px; margin-top: 40px; }
+    .roast-row { display: flex; gap: 14px; align-items: flex-start; padding: 16px 0; border-bottom: 1px solid var(--rule); font-size: 15px; color: var(--mid); line-height: 1.6; letter-spacing: -0.01em; }
+    .roast-row:last-child { border-bottom: none; }
+    .roast-row .ico { flex-shrink: 0; font-size: 15px; margin-top: 2px; }
+
+    /* ── REVIEWS ──────────────────────────────────── */
+    .reviews-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin-top: 48px; }
+    @media (max-width: 700px) { .reviews-row { grid-template-columns: 1fr; } }
+    .review { padding: 24px; border: 1px solid var(--rule); border-radius: 16px; background: #fafafa; }
+    .rev-score { font-family: 'Fragment Mono', monospace; font-size: 20px; font-weight: 700; color: var(--orange); letter-spacing: -0.03em; margin-bottom: 12px; }
+    .rev-q { font-size: 13px; color: var(--mid); line-height: 1.75; letter-spacing: -0.01em; margin-bottom: 16px; }
+    .rev-q em { font-style: normal; color: var(--black); font-weight: 500; }
+    .rev-who { font-family: 'Fragment Mono', monospace; font-size: 10px; color: var(--light); letter-spacing: 0.04em; }
+
+    /* ── FAQ ──────────────────────────────────────── */
+    .faq-rows { max-width: 660px; margin-top: 40px; }
+    .faq-row { border-bottom: 1px solid var(--rule); padding: 20px 0; }
+    .faq-q { font-size: 14px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 8px; }
+    .faq-a { font-size: 14px; color: var(--mid); line-height: 1.8; letter-spacing: -0.01em; }
+    .faq-a strong { color: var(--black); font-weight: 500; }
+    .faq-a code { font-family: 'Fragment Mono', monospace; font-size: 11px; background: var(--orange-soft); color: var(--orange); padding: 1px 5px; border-radius: 3px; }
+
+    /* ── FOOTER ───────────────────────────────────── */
+    footer { padding: 40px 48px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; border-top: 1px solid var(--rule); }
+    @media (max-width: 640px) { footer { padding: 32px 20px; } }
+    .footer-brand { font-family: 'Fragment Mono', monospace; font-size: 12px; }
+    .footer-brand em { font-style: normal; color: var(--orange); }
+    .footer-links { display: flex; gap: 20px; }
+    .footer-links a { font-size: 13px; color: var(--light); text-decoration: none; transition: color 0.15s; letter-spacing: -0.01em; }
+    .footer-links a:hover { color: var(--black); }
+    .footer-aside { font-family: 'Fragment Mono', monospace; font-size: 11px; color: #ccc; letter-spacing: 0.04em; }
+
+    /* ── REVEAL ───────────────────────────────────── */
+    .r { opacity: 0; transform: translateY(18px); transition: opacity 0.55s ease, transform 0.55s ease; }
+    .r.v { opacity: 1; transform: none; }
+    .r.d1 { transition-delay: 0.1s; }
+    .r.d2 { transition-delay: 0.2s; }
+    .r.d3 { transition-delay: 0.3s; }
+  </style>
+</head>
+<body>
+
+  <!-- NAV -->
+  <nav>
+    <span class="brand">lazy<em>dev</em></span>
+    <div class="nav-right">
+      <a href="https://github.com/apxxrv/lazydev" class="nav-ghost">GitHub</a>
+      <a href="#download" class="nav-pill">↓ Get APK</a>
+    </div>
+  </nav>
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-tag">claude code hook · android · free · open source</div>
+    <h1 class="r">
+      Approve<br/>
+      Claude<br/>
+      from your <span class="ghost">couch.</span>
+    </h1>
+    <p class="hero-lead r">
+      claude is about to run a bash command.<br/>
+      you are horizontal. your phone buzzes.<br/>
+      you tap <strong>yes</strong>. you did not move.<br/>
+      <span class="mono">// this is peak software engineering.</span>
+    </p>
+    <div class="hero-btns r">
+      <a href="#download" class="btn-fill">↓ Download APK</a>
+      <a href="#how" class="btn-stroke">how it works</a>
+    </div>
+    <p class="hero-note r">
+      <span>android 10+</span>
+      <span>no play store</span>
+      <span>$0.00</span>
+    </p>
+  </div>
+
+  <!-- TICKER 1 — orange -->
+  <div class="ticker orange-bg">
+    <div class="ticker-track">
+      <span>mog the entire dev pipeline</span>
+      <span>looksmaxxed CI/CD</span>
+      <span>couch to prod</span>
+      <span>sigma grindset from horizontal</span>
+      <span>approve without standing up</span>
+      <span>rizz-driven deployment</span>
+      <span>built different</span>
+      <span>mog the standup</span>
+      <span>mog the entire dev pipeline</span>
+      <span>looksmaxxed CI/CD</span>
+      <span>couch to prod</span>
+      <span>sigma grindset from horizontal</span>
+      <span>approve without standing up</span>
+      <span>rizz-driven deployment</span>
+      <span>built different</span>
+      <span>mog the standup</span>
+    </div>
+  </div>
+
+  <!-- PHONE STRIP -->
+  <div class="phone-strip">
+    <div class="phone-copy r">
+      <p class="label">/ the product</p>
+      <h2>The actual thing<br/>on your phone.</h2>
+      <p>a floating notification shows you the exact tool and command. <strong>yes, yes all, or no.</strong> two seconds. back to your feed. your couch position: unchanged.</p>
+    </div>
+    <div class="phone r">
+      <div class="phone-screen">
+        <div class="p-time">9:41</div>
+        <div class="p-date">tuesday, whatever</div>
+        <div class="notif">
+          <div class="n-top">
+            <div class="n-icon">💻</div>
+            <span class="n-app">lazydev</span>
+            <span class="n-ts">now</span>
+          </div>
+          <div class="n-title">Bash wants to run</div>
+          <div class="n-cmd">rm -rf ./node_modules && npm i</div>
+          <div class="n-btns">
+            <div class="nb yes">Yes</div>
+            <div class="nb yesall">Yes All</div>
+            <div class="nb no">No</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TICKER 2 — gray, reversed -->
+  <div class="ticker gray-bg">
+    <div class="ticker-track rev">
+      <span>no context switches</span>
+      <span>maximum couch time</span>
+      <span>zero desk visits</span>
+      <span>full send from the sofa</span>
+      <span>giga-lazy engineer</span>
+      <span>deploy from bed energy</span>
+      <span>your laptop runs the errands</span>
+      <span>you are the manager now</span>
+      <span>no context switches</span>
+      <span>maximum couch time</span>
+      <span>zero desk visits</span>
+      <span>full send from the sofa</span>
+      <span>giga-lazy engineer</span>
+      <span>deploy from bed energy</span>
+      <span>your laptop runs the errands</span>
+      <span>you are the manager now</span>
+    </div>
+  </div>
+
+  <!-- HOW IT WORKS -->
+  <div class="flow">
+    <div class="statement" id="how">
+      <p class="statement-label r">/ how it works &nbsp; 01</p>
+      <h2 class="r">Three steps.<br/><span class="ghost">Zero</span> standing up.</h2>
+      <p class="statement-body r">we timed this. buzz to approved is under two seconds. your posture suffers. your shipping cadence does not. your chiropractor is concerned. your PM is not.</p>
+      <div class="steps-inline r">
+        <div class="step-inline">
+          <div class="si-n">01 / 03</div>
+          <div class="si-icon">🤖</div>
+          <h3>claude does something unhinged</h3>
+          <p>about to run bash, write a file, delete something sacred. a hook fires first. <strong>claude freezes. it waits.</strong> golden retriever with a full mouth energy.</p>
+        </div>
+        <div class="step-inline">
+          <div class="si-n">02 / 03</div>
+          <div class="si-icon">📳</div>
+          <h3>your phone goes bzzz</h3>
+          <p>notification drops. tool name. <strong>exact command.</strong> no summaries, no vibes, no spin. the actual thing it's about to run. you see it, you decide.</p>
+        </div>
+        <div class="step-inline">
+          <div class="si-n">03 / 03</div>
+          <div class="si-icon">☝️</div>
+          <h3>one tap. back to the feed.</h3>
+          <p><strong>yes</strong> → continues. <strong>yes all</strong> → trust mode this session. <strong>no</strong> → blocked. couch: warm. spine: horizontal. dopamine: delivered.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TICKER 3 — black -->
+  <div class="ticker black-bg">
+    <div class="ticker-track fast">
+      <span>W rizz</span>
+      <span>no cap</span>
+      <span>lowkey based</span>
+      <span>slay the deploy</span>
+      <span>mogged the sprint</span>
+      <span>looksmaxxed pipeline</span>
+      <span>sigma pipeline</span>
+      <span>touch grass? never</span>
+      <span>W rizz</span>
+      <span>no cap</span>
+      <span>lowkey based</span>
+      <span>slay the deploy</span>
+      <span>mogged the sprint</span>
+      <span>looksmaxxed pipeline</span>
+      <span>sigma pipeline</span>
+      <span>touch grass? never</span>
+    </div>
+  </div>
+
+  <!-- MEME SECTION -->
+  <div class="flow">
+    <div class="meme-section r">
+      <p class="meme-label">/ peer review &nbsp; from the internet</p>
+      <div class="meme-grid">
+
+        <!-- Drake: no getting up / yes lazydev -->
+        <div class="meme-card r">
+          <div class="meme-img-wrap">
+            <img src="https://i.imgflip.com/30b1gx.jpg" alt="drake meme" loading="lazy" />
+            <div class="meme-top">walking to your desk<br/>to approve a tool call</div>
+            <div class="meme-bot">tapping yes<br/>from the couch</div>
+          </div>
+          <div class="meme-caption">// our entire product, summarised</div>
+        </div>
+
+        <!-- Expanding brain -->
+        <div class="meme-card r d1">
+          <div class="meme-img-wrap">
+            <img src="https://i.imgflip.com/1jwhww.jpg" alt="expanding brain meme" loading="lazy" />
+            <div class="meme-top">approving tool calls<br/>at your desk</div>
+            <div class="meme-bot">approving tool calls<br/>while eating cereal</div>
+          </div>
+          <div class="meme-caption">// galaxy brain looksmaxx</div>
+        </div>
+
+        <!-- This Is Fine — wide -->
+        <div class="meme-card wide r">
+          <div class="meme-img-wrap">
+            <img src="https://i.imgflip.com/wxica.jpg" alt="this is fine meme" loading="lazy" />
+            <div class="meme-top">claude: "i need to run rm -rf on the production volume"</div>
+            <div class="meme-bot">me, already tapping yes all from the couch: this is fine</div>
+          </div>
+          <div class="meme-caption">// the yes-all arc. we do not recommend this. we respect it.</div>
+        </div>
+
+        <!-- Trade offer -->
+        <div class="meme-card r">
+          <div class="meme-img-wrap">
+            <img src="https://i.imgflip.com/54hjww.jpg" alt="trade offer meme" loading="lazy" />
+            <div class="meme-top">I receive: never leaving my couch</div>
+            <div class="meme-bot">You receive: your deploy goes through</div>
+          </div>
+          <div class="meme-caption">// the lazydev value proposition, legally binding</div>
+        </div>
+
+        <!-- Tuxedo Winnie the Pooh -->
+        <div class="meme-card r d1">
+          <div class="meme-img-wrap">
+            <img src="https://i.imgflip.com/2ybua0.png" alt="tuxedo winnie the pooh meme" loading="lazy" />
+            <div class="meme-top">approving claude tool calls</div>
+            <div class="meme-bot">approving claude tool calls<br/>in a horizontal position</div>
+          </div>
+          <div class="meme-caption">// peak civilisation</div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- TICKER 4 — default, slow -->
+  <div class="ticker">
+    <div class="ticker-track" style="animation-duration:36s;">
+      <span>your posture: cooked</span>
+      <span>your deploys: based</span>
+      <span>your desk: abandoned</span>
+      <span>your laptop: out there grinding</span>
+      <span>you: reclined, locked in</span>
+      <span>this is the way</span>
+      <span>your posture: cooked</span>
+      <span>your deploys: based</span>
+      <span>your desk: abandoned</span>
+      <span>your laptop: out there grinding</span>
+      <span>you: reclined, locked in</span>
+      <span>this is the way</span>
+    </div>
+  </div>
+
+  <!-- CALLOUT / QUOTE -->
+  <div class="flow">
+    <div class="quote-block">
+      <blockquote class="r">
+        You are <em>literally</em> mogging<br/>
+        every other dev.<br/>
+        They stood up to approve.<br/>
+        <span class="ghost">You didn't.</span>
+      </blockquote>
+    </div>
+
+    <!-- STATS -->
+    <div class="statement">
+      <p class="statement-label r">/ metrics &nbsp; 02</p>
+      <h2 class="r">The numbers.<br/>vibes-based, no trackers.</h2>
+      <div class="stats-inline r">
+        <div class="si-stat">
+          <div class="n or">2s</div>
+          <div class="l">avg time to approve. estimated. do not cite this. we are not statisticians. we are couch engineers.</div>
+        </div>
+        <div class="si-stat">
+          <div class="n">0</div>
+          <div class="l">steps walked deploying your last feature. your fitbit gave up. it filed for divorce.</div>
+        </div>
+        <div class="si-stat">
+          <div class="n" style="color:#bbb">120s</div>
+          <div class="l">how long claude waits before auto-denying. enough time to find your phone under the cushion you're sitting on.</div>
+        </div>
+        <div class="si-stat">
+          <div class="n rd">∞</div>
+          <div class="l">dopamine units from approving a prod deploy without looking up from your phone. science cannot measure this.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TICKER 5 — orange reversed -->
+  <div class="ticker orange-bg">
+    <div class="ticker-track rev">
+      <span>download the apk</span>
+      <span>trust the process</span>
+      <span>we are not malware</span>
+      <span>pinky promise</span>
+      <span>open source go read it</span>
+      <span>free forever</span>
+      <span>no freemium</span>
+      <span>no "unlock yes-all for $9/mo"</span>
+      <span>download the apk</span>
+      <span>trust the process</span>
+      <span>we are not malware</span>
+      <span>pinky promise</span>
+      <span>open source go read it</span>
+      <span>free forever</span>
+      <span>no freemium</span>
+      <span>no "unlock yes-all for $9/mo"</span>
+    </div>
+  </div>
+
+  <div class="flow">
+    <!-- DOWNLOAD -->
+    <div class="statement" id="download">
+      <p class="statement-label r">/ get it &nbsp; 03</p>
+      <h2 class="r">Just download<br/>the APK.</h2>
+      <p class="statement-body r">no play store. no subscriptions. no "pro tier". download, install, lie back down. that's the whole journey.</p>
+      <div class="dl-pair r">
+        <div class="dl-box hot">
+          <div class="icon">📱</div>
+          <h3>Prebuilt APK</h3>
+          <p>Android 10+. Enable <code>Install from unknown sources</code>. Code is open source. We are not malware. Pinky promise. Scout's honour. On our mums.</p>
+          <a href="https://github.com/apxxrv/lazydev/releases/latest" class="btn-orange-fill">↓ Download latest APK</a>
+        </div>
+        <div class="dl-box">
+          <div class="icon">🛠️</div>
+          <h3>Build it yourself</h3>
+          <p>Clone the repo, add <code>google-services.json</code>, open in Android Studio, hit run. Five minutes. Read every line. Trust nothing, verify everything.</p>
+          <a href="https://github.com/apxxrv/lazydev" class="btn-dark">View source →</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETUP -->
+    <div class="statement" id="setup">
+      <p class="statement-label r">/ setup &nbsp; 04</p>
+      <h2 class="r">~15 minutes.<br/>you got this.</h2>
+      <p class="statement-body r">most of the time is firebase making you click through seven screens to download a 2kb json file. not our fault. we also hate this.</p>
+      <div class="terminal r">
+        <div class="t-dots"><span></span><span></span><span></span></div>
+        <div><span class="t-cm"># 1. deploy the broker to cloudflare (genuinely free)</span></div>
+        <div><span class="t-p">❯ </span><span class="t-c">cd workers && npm install && wrangler login</span></div>
+        <div><span class="t-p">❯ </span><span class="t-c">wrangler secret put LAZYDEV_TOKEN</span></div>
+        <div><span class="t-p">❯ </span><span class="t-c">wrangler secret put LAZYDEV_APP_SECRET</span></div>
+        <div><span class="t-p">❯ </span><span class="t-c">wrangler secret put FCM_PROJECT_ID</span></div>
+        <div><span class="t-p">❯ </span><span class="t-c">wrangler secret put FCM_SERVICE_ACCOUNT</span></div>
+        <div><span class="t-p">❯ </span><span class="t-c">wrangler deploy</span></div>
+        <br/>
+        <div><span class="t-cm"># 2. tell your laptop about the broker</span></div>
+        <div><span class="t-p">❯ </span><span class="t-c">export LAZYDEV_TOKEN=&lt;same-secret&gt;</span></div>
+        <br/>
+        <div><span class="t-cm"># 3. open app → paste url + secret → copy your FCM token</span></div>
+        <div><span class="t-p">❯ </span><span class="t-c">wrangler secret put FCM_DEVICE_TOKENS</span></div>
+        <br/>
+        <div><span class="t-cm"># 4. lie down. start claude. begin mogging.</span></div>
+        <div><span class="t-p">❯ </span><span class="t-c">claude</span></div>
+      </div>
+    </div>
+
+    <!-- WHO IS THIS FOR -->
+    <div class="statement">
+      <p class="statement-label r">/ eligibility &nbsp; 05</p>
+      <h2 class="r">Looksmax your<br/>qualifying criteria.</h2>
+      <div class="roast-items r">
+        <div class="roast-row"><span class="ico">✅</span><span>you use claude code and find yourself walking to your desk to approve things more than you'd ever admit to your therapist</span></div>
+        <div class="roast-row"><span class="ico">✅</span><span>you want a kill switch in your pocket — trust but verify, from horizontal, at all times</span></div>
+        <div class="roast-row"><span class="ico">✅</span><span>you code from a couch, bed, kitchen counter, or any surface that was not designed for productivity</span></div>
+        <div class="roast-row"><span class="ico">✅</span><span>you have an android phone and 15 minutes. that is genuinely the full prerequisite list.</span></div>
+        <div class="roast-row"><span class="ico">❌</span><span>you think getting up to approve things "builds discipline." this app is not for you. that is a skill issue. go for a walk, king.</span></div>
+        <div class="roast-row"><span class="ico">❌</span><span>you have an iphone. fork it, add APNs, send a PR. we believe in you. we do not envy your cable situation.</span></div>
+        <div class="roast-row"><span class="ico">❌</span><span>you run claude with --dangerously-skip-permissions. you are already mogging. this app cannot help you further. godspeed.</span></div>
+      </div>
+    </div>
+
+    <!-- REVIEWS -->
+    <div class="statement">
+      <p class="statement-label r">/ reviews &nbsp; 06</p>
+      <h2 class="r">Thousands of users<br/><span class="ghost">love lazydev.</span></h2>
+      <p class="statement-body r" style="margin-bottom:0">100% fabricated. be the first real one. your quote could go here. think about it.</p>
+      <div class="reviews-row">
+        <div class="review r">
+          <div class="rev-score">5.0/5</div>
+          <p class="rev-q">"i approved a <em>git push --force to main</em> while eating cereal. no context. full trust. it merged clean. i am genuinely unstoppable. i am the main character."</p>
+          <p class="rev-who">— definitely real person, staff eng @ couch inc.</p>
+        </div>
+        <div class="review r d1">
+          <div class="rev-score">5.0/5</div>
+          <p class="rev-q">"posture has deteriorated significantly. <em>deployment frequency up 340%.</em> net positive. my chiropractor disagrees. he doesn't ship. i do. from the couch."</p>
+          <p class="rev-who">— anonymous, horizontal since q2 2024</p>
+        </div>
+        <div class="review r d2">
+          <div class="rev-score">4.0/5</div>
+          <p class="rev-q">"claude asked to delete node_modules. i was mid-scroll on a sigma grindset compilation. tapped yes. <em>it worked.</em> four stars. should have read it. would tap again."</p>
+          <p class="rev-who">— sigma dev, brooklyn, presumably fine</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- FAQ -->
+    <div class="statement" id="faq" style="border-bottom:none;padding-bottom:0;">
+      <p class="statement-label r">/ faq &nbsp; 07</p>
+      <h2 class="r">Have questions?</h2>
+      <div class="faq-rows r">
+        <div class="faq-row">
+          <p class="faq-q">is this actually secure or are you data-pilling me</p>
+          <p class="faq-a">genuinely secure. two bearer tokens — laptop→worker, phone→worker. request IDs are cryptographic UUIDs. secrets stored in <strong>EncryptedSharedPreferences</strong>. tool input never logged. TLS everywhere. fully open source — go read every line. nothing to hide.</p>
+        </div>
+        <div class="faq-row">
+          <p class="faq-q">what if i fall asleep mid-session and don't tap</p>
+          <p class="faq-a">after <strong>120 seconds</strong>, claude automatically gets a deny. the tool call doesn't happen. claude politely reports it was blocked. your nap is protected. you are safe. sleep well.</p>
+        </div>
+        <div class="faq-row">
+          <p class="faq-q">what does yes all actually do, is it cooked</p>
+          <p class="faq-a">auto-approves every tool call this session with no notifications. <strong>resets when the app restarts.</strong> use it when you're fully locked in and trust what claude is doing. do not use it before a nap. we said what we said.</p>
+        </div>
+        <div class="faq-row">
+          <p class="faq-q">what does this cost me financially</p>
+          <p class="faq-a">cloudflare workers free tier: <strong>$0</strong>. firebase FCM: <strong>$0</strong>. the app: <strong>$0</strong>. lazydev: <strong>$0</strong>. your posture: priceless (cooked). this is a gift. you are welcome.</p>
+        </div>
+        <div class="faq-row">
+          <p class="faq-q">can i intercept only specific tool calls</p>
+          <p class="faq-a">yes. change <code>matcher: "*"</code> in <code>.claude/settings.json</code> to any tool name like <code>"Bash"</code>. full docs in the repo. matcher supports wildcards. go crazy.</p>
+        </div>
+        <div class="faq-row">
+          <p class="faq-q">why not ios</p>
+          <p class="faq-a">android has a native Bubble API. iOS doesn't have an equivalent first-class system. fork it, add APNs, <strong>send a PR.</strong> the community is waiting. mostly android users, but still.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FINAL TICKER — black reversed -->
+  <div class="ticker black-bg" style="margin-top: 100px;">
+    <div class="ticker-track rev fast">
+      <span>lazy is a feature not a bug</span>
+      <span>built different</span>
+      <span>no cap</span>
+      <span>horizontal devops</span>
+      <span>couch to prod pipeline</span>
+      <span>rizz-driven development</span>
+      <span>main character arc</span>
+      <span>mog the standup</span>
+      <span>lazy is a feature not a bug</span>
+      <span>built different</span>
+      <span>no cap</span>
+      <span>horizontal devops</span>
+      <span>couch to prod pipeline</span>
+      <span>rizz-driven development</span>
+      <span>main character arc</span>
+      <span>mog the standup</span>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer>
+    <span class="footer-brand">lazy<em>dev</em></span>
+    <div class="footer-links">
+      <a href="https://github.com/apxxrv/lazydev">github</a>
+      <a href="#download">get apk</a>
+      <a href="#setup">setup</a>
+      <a href="#faq">faq</a>
+    </div>
+    <span class="footer-aside">made from a couch. obviously.</span>
+  </footer>
+
+  <script>
+    const io = new IntersectionObserver(
+      es => es.forEach(e => { if (e.isIntersecting) e.target.classList.add('v'); }),
+      { threshold: 0.07, rootMargin: '0px 0px -28px 0px' }
+    );
+    document.querySelectorAll('.r').forEach(el => io.observe(el));
+  </script>
+</body>
+</html>
